@@ -1,2 +1,12 @@
 __pycache__/
 *.pyc
+
+# Local/duplicate files excluded from public repo
+loom_script.md
+assessment.txt
+freight-rate-ml-assessment-1-.pdf
+train-test.csv
+validation.csv
+validation-predictions-template.csv
+december-chart-inputs.csv
+artifacts/model_bundle.pkl
