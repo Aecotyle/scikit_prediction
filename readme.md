@@ -47,6 +47,8 @@ artifacts/       model_bundle.pkl, training_report.json (generated)
 
 ```bash
 python -m pip install -r requirements.txt
+python run.py              # one-command entrypoint: runs all stages below
+# individual stages (also run by run.py):
 python -m src.train       # ~10 s; writes artifacts/model_bundle.pkl + training_report.json
 python -m src.predict     # writes validation_predictions.csv + fills data/december_chart_inputs.csv
 python -m src.report      # optional: prints metrics summary
