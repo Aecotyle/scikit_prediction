@@ -19,7 +19,7 @@ from .data import (ARTIFACTS_DIR, WEIGHT_MAX, city_coordinate_map, clean_frame,
                    clip_target, load_train)
 from .features import build_features, trailing_signal_means
 from .model import make_model, save_bundle
-from .validation import per_mile_to_rate, regression_metrics, time_split
+from .validation import clip_rate_predictions, regression_metrics, time_split
 
 REQUIRED_NUMERIC = ["distance", "weight", "market_index", "quote_signal"]
 
@@ -29,28 +29,27 @@ def compute_medians(train: pd.DataFrame) -> dict[str, float]:
     return {c: float(train[c].median()) for c in REQUIRED_NUMERIC}
 
 
-def fit_predict_per_mile(model, X: pd.DataFrame, distance: np.ndarray) -> np.ndarray:
-    pm = model.predict(X)
-    return per_mile_to_rate(pm, distance)
+def fit_predict_rate(model, X: pd.DataFrame) -> np.ndarray:
+    return clip_rate_predictions(model.predict(X))
 
 
 def main() -> None:
     train_raw = load_train()
     medians = compute_medians(train_raw)
     train = clean_frame(train_raw, medians)
-    y_all, clip_hi = clip_target(train["per_mile"].to_numpy())
+    y_all, clip_hi = clip_target(train["posted_rate"].to_numpy())
 
     # --- leak-free holdout evaluation: train Jan-Sep, validate on October ---
     dev_tr_raw, dev_va_raw = time_split(train_raw)
     dev_tr = clean_frame(dev_tr_raw, medians)
     dev_va = clean_frame(dev_va_raw, medians)
-    dev_y, _ = clip_target(dev_tr["per_mile"].to_numpy())
+    dev_y, _ = clip_target(dev_tr["posted_rate"].to_numpy())
 
     Xtr = build_features(dev_tr)
     Xva = build_features(dev_va)
     dev_model = make_model()
     dev_model.fit(Xtr, dev_y)
-    va_pred = fit_predict_per_mile(dev_model, Xva, dev_va["distance"].to_numpy())
+    va_pred = fit_predict_rate(dev_model, Xva)
     metrics = regression_metrics(dev_va["posted_rate"].to_numpy(), va_pred)
 
     # --- final model on all 48k rows ---
@@ -76,7 +75,7 @@ def main() -> None:
         "holdout_rows": int(len(dev_va)),
         "train_rows_total": int(len(train)),
         "n_iter": int(final_model.n_iter_),
-        "target_clip_hi_per_mile": clip_hi,
+        "target_clip_hi": clip_hi,
         "market_fill_december": market_fill,
         "quote_fill_december": quote_fill,
         "metrics_on_october_holdout": metrics,

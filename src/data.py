@@ -14,13 +14,12 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
 
 WEIGHT_MAX = 50_000.0  # clip implausible/negative weights (min observed: -47,500)
-TARGET_CLIP_Q = 0.995  # clip per-mile target upper tail (heavy outliers, pm up to ~14)
+TARGET_CLIP_Q = 0.995  # clip target upper tail (heavy outliers)
 
 
 def load_train(path: Path | None = None) -> pd.DataFrame:
-    """Load labeled development data, parse dates, add per-mile target."""
+    """Load labeled development data, parse dates."""
     df = pd.read_csv(path or DATA_DIR / "train_test.csv", parse_dates=["date"])
-    df["per_mile"] = df["posted_rate"] / df["distance"]
     return df
 
 
@@ -67,6 +66,6 @@ def clean_frame(df: pd.DataFrame, medians: dict[str, float]) -> pd.DataFrame:
 
 
 def clip_target(y: np.ndarray) -> tuple[np.ndarray, float]:
-    """Winsorize the per-mile target at [0, q99.5]; returns (y, upper_clip)."""
+    """Winsorize the target at [0, q99.5]; returns (y, upper_clip)."""
     upper = float(np.quantile(y, TARGET_CLIP_Q))
     return np.clip(y, 0.0, upper), upper

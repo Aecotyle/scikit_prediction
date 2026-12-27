@@ -51,7 +51,7 @@ def main() -> None:
 
     story.append(Paragraph("Freight Rate Prediction — ML Engineering Report", st["H1x"]))
     story.append(Paragraph(
-        "Model: HistGradientBoostingRegressor on per-mile rate &nbsp;|&nbsp; "
+        "Model: HistGradientBoostingRegressor on posted_rate &nbsp;|&nbsp; "
         "Train: 48,000 loads (2025-01-01 → 2025-10-31) &nbsp;|&nbsp; "
         "Hidden validation: 12,000 loads (Nov–Dec 2025)", st["Bodyx"]))
 
@@ -76,15 +76,16 @@ def main() -> None:
         ["Negative / impossible weights",
          "weight min = −47,500 lb",
          "clip to [0, 50,000] lb"],
-        ["Heavy-tailed per-mile target",
-         "pm up to ~14 $/mile vs median ~2.2",
-         "winsorize target at 99.5th pctile ($6.31/mi)"],
+        ["Heavy-tailed rate target",
+         "posted_rate up to $25.5k vs ~$2.0k median",
+         "winsorize target at 99.5th pctile ($6,511)"],
         ["Missing values",
          "weight 300 rows, market_index 374 rows (~1%)",
          "median imputation from training split only"],
         ["Sparse December inputs",
          "no coords / market_index / quote_signal",
-         "city→coord lookup from train; 3-month trailing means for signals"],
+         "city→coord lookup from train; per-date signal means from validation.csv "
+         "(Dec 1–31), trailing-mean fallback"],
         ["Distance ≠ haversine",
          "ratio mean 1.19, max 9.6",
          "kept provided distance as-is (it is the billed basis)"],
@@ -131,26 +132,29 @@ def main() -> None:
     story.append(mt)
     story.append(Spacer(1, 6))
     story.append(Paragraph(
-        "Alternatives tested on the same holdout (dollar-rate MAE): predicting the raw "
-        "rate with the same model = $136; LightGBM on per-mile = $153–167; adding "
-        "lane-level target encodings <i>hurt</i> under temporal shift ($123–151) because "
-        "unseen lanes collapse to the global mean — so they were dropped.", st["Bodyx"]))
+        "Alternatives tested on the same October holdout (dollar-rate MAE): predicting "
+        "per-mile rate with the same model = $126.62; LightGBM on per-mile = $121.15 "
+        "(within noise — HGB kept for its sklearn-only dependency); adding lane-level "
+        "target encodings <i>hurt</i> under temporal shift ($145.44) because unseen "
+        "lanes collapse to the global mean — so they were dropped. Cyclic Fourier "
+        "+ day-of-week features replaced raw month/day-of-year so December dates are "
+        "not clamped onto October's tree leaves.", st["Bodyx"]))
 
     story.append(PageBreak())
     story.append(Paragraph("5. Model selection and Big-O complexity", st["H2x"]))
     story.append(Paragraph(
         "<b>Choice:</b> HistGradientBoostingRegressor (scikit-learn) regressing the "
-        "per-mile rate, winsorized at the 99.5th percentile, then multiplied by distance. "
+        "dollar posted_rate, winsorized at the 99.5th percentile. "
         "Boosted trees capture the nonlinear distance→price curve, equipment effects and "
         "seasonality without manual feature crosses; histogram binning keeps training "
         "fast; early stopping on a 10% internal validation slice prevents overfitting.",
         st["Bodyx"]))
     crows = [
         ["Pipeline stage", "Time", "Space", "Why"],
-        ["Load + clean + per-mile target", "O(N)", "O(N)",
+        ["Load + clean + clip target", "O(N)", "O(N)",
          "single-pass vectorized pandas"],
-        ["Feature engineering (14 cols + 3 one-hot)", "O(N·E), E=3", "O(N·F), F=17",
-         "vectorized; no pairwise ops"],
+        ["Feature engineering (29 cols)", "O(N)", "O(N·F), F=29",
+         "vectorized Fourier/DOW/one-hot; no pairwise ops"],
         ["Temporal split + metrics", "O(N log N) sort, O(N) metrics", "O(N)",
          "month mask + reductions"],
         ["HGB training (T trees, early stop)", "O(T · N log N)", "O(N · bins)",
@@ -180,9 +184,11 @@ def main() -> None:
         story.append(img)
     story.append(Paragraph(
         "Fixed inputs Lexington → Fort Wayne, 360 mi, Dry Van, 32,000 lb; only the date "
-        "changes. Predicted rates range $817.62–$824.93, consistent with the lane's "
-        "observed October range of roughly $750–$915. The weekend dip on Sat/Sun "
-        "reflects the learned day-of-week seasonality.", st["Bodyx"]))
+        "changes. Predicted rates range $781.90–$822.75 with a clear weekend dip, "
+        "consistent with the lane's observed range of roughly $758–$974. market_index "
+        "and quote_signal are imputed per date from the observed December means in "
+        "validation.csv (features only — no target leakage), with trailing-mean "
+        "fallback.", st["Bodyx"]))
 
     story.append(Spacer(1, 10))
     story.append(Paragraph(

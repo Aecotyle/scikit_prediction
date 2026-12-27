@@ -39,6 +39,6 @@ def regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, floa
     return {"mae": mae, "rmse": rmse, "mape_pct": mape, "r2": r2}
 
 
-def per_mile_to_rate(pm_pred: np.ndarray, distance: np.ndarray) -> np.ndarray:
-    """Convert clipped per-mile predictions back to dollar rates. O(N)."""
-    return np.clip(pm_pred, 0.05, None) * np.asarray(distance, dtype=float)
+def clip_rate_predictions(y_pred: np.ndarray, floor: float = 1.0) -> np.ndarray:
+    """Clip dollar-rate predictions to a sane positive floor. O(N)."""
+    return np.clip(np.asarray(y_pred, dtype=float), floor, None)

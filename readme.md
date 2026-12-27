@@ -6,11 +6,15 @@ December chart rows. See `assessment.txt`, `readme.md`, and
 
 ## Approach (summary)
 
-- **Target:** per-mile rate (`posted_rate / distance`), winsorized at the
-  99.5th percentile, predicted with `HistGradientBoostingRegressor`, then
-  multiplied back by distance. Predicting per-mile beat raw-rate modeling
-  (~$112 vs ~$136 MAE on the holdout) because distance explains ~91% of
-  rate variance nonlinearly.
+- **Target:** dollar `posted_rate`, winsorized at the 99.5th percentile
+  ($6,511), predicted directly with `HistGradientBoostingRegressor`.
+  On the same October holdout, raw-rate beat per-mile modeling
+  ($121.27 vs $126.62 MAE); lane-level target encodings hurt under
+  temporal shift ($145.44 MAE) and were dropped.
+- **Temporal features:** raw `month`/`dayofyear` make tree splits clamp
+  unseen Nov/Dec dates onto the October boundary leaf, so the model uses
+  cyclic Fourier terms (3 annual + 2 weekly harmonics) plus day-of-week
+  one-hots — smooth across the year boundary and O(N) to build.
 - **Leak-free split:** the hidden validation covers Nov–Dec 2025 while
   training ends Oct 31, so the internal split is temporal — train Jan–Sep,
   validate on October. All imputation medians, clip bounds, and city
@@ -19,7 +23,8 @@ December chart rows. See `assessment.txt`, `readme.md`, and
 - **Data-quality fixes:** clip impossible weights (min −47,500 lb) to
   [0, 50,000]; median-impute ~1% missing `weight`/`market_index`; the sparse
   December file gets city coordinates via a train-data lookup and
-  market/quote signals via 3-month trailing means.
+  market/quote signals via each December date's observed per-date means in
+  `validation.csv`, falling back to 3-month trailing means.
 
 ## Repository layout
 
@@ -56,8 +61,8 @@ python scripts/make_report.py   # rebuild the PDF report
 
 | Stage | Time | Space |
 |---|---|---|
-| Load + clean + per-mile target | O(N) | O(N) |
-| Feature engineering (17 cols) | O(N·E), E=3 | O(N·F) |
+| Load + clean + clip target | O(N) | O(N) |
+| Feature engineering (29 cols) | O(N) | O(N·F) |
 | Temporal split + metrics | O(N log N) sort / O(N) metrics | O(N) |
 | HGB train (T trees, early stop) | O(T·N log N) — histogram binning O(N) once | O(N·bins) |
 | Predict 12k + 31 rows | O(N·T·depth) | O(N) |
@@ -67,5 +72,5 @@ vectorized pandas/NumPy.
 
 ## Validation metrics (October 2025 holdout, 4,853 loads)
 
-MAE $183.09 · RMSE $655.80 · MAPE 9.08% · R² 0.816
+MAE $121.27 · RMSE $650.69 · MAPE 6.02% · R² 0.819
 (see `artifacts/training_report.json`)

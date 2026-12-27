@@ -1,6 +1,6 @@
 """Model definition and prediction bundle.
 
-Chosen model: HistGradientBoostingRegressor on the per-mile rate target.
+Chosen model: HistGradientBoostingRegressor on the dollar posted_rate target.
 Rationale (see report): it is a histogram-based boosted tree learner with
 O(N log N) training per iteration (binning is O(N), each of T iterations is
 O(N log N)-ish node splitting over binned features) and O(N) prediction,
@@ -37,7 +37,7 @@ def make_model() -> HistGradientBoostingRegressor:
     return HistGradientBoostingRegressor(**MODEL_PARAMS)
 
 
-def predict_per_mile(model, X) -> np.ndarray:
+def predict_rate(model, X) -> np.ndarray:
     return np.asarray(model.predict(X), dtype=float)
 
 

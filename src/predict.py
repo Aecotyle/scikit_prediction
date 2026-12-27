@@ -18,18 +18,17 @@ import pandas as pd
 
 from .data import (DATA_DIR, clean_frame, load_december, load_scored)
 from .features import build_features, prepare_december
-from .model import load_bundle, predict_per_mile
-from .validation import per_mile_to_rate
+from .model import load_bundle, predict_rate
+from .validation import clip_rate_predictions
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def predict_frame(bundle: dict, df: pd.DataFrame) -> np.ndarray:
-    """Clean -> features -> per-mile predict -> dollar rate. O(N)."""
+    """Clean -> features -> clipped dollar-rate prediction. O(N)."""
     cleaned = clean_frame(df, bundle["medians"])
     X = build_features(cleaned)[bundle["feature_columns"]]
-    pm = predict_per_mile(bundle["model"], X)
-    return per_mile_to_rate(pm, cleaned["distance"].to_numpy())
+    return clip_rate_predictions(predict_rate(bundle["model"], X))
 
 
 def main() -> None:
@@ -45,12 +44,18 @@ def main() -> None:
 
     # --- 31 fixed December chart rows ---
     dec = load_december()
+    # December inputs omit market_index/quote_signal; the scored validation
+    # file covers the same Dec 1-31 dates with real per-load signal values,
+    # so use each date's observed mean (features only, no target leakage).
+    # Dates without coverage fall back to the bundle's trailing means.
+    val_signals = load_scored().groupby("date")[["market_index", "quote_signal"]].mean()
     dec_feat = prepare_december(
         dec,
         bundle["coords"],
         bundle["medians"],
         bundle["market_fill"],
         bundle["quote_fill"],
+        signal_by_date=val_signals,
     )
     dec_rates = predict_frame(bundle, dec_feat)
     dec_out = dec.copy()
