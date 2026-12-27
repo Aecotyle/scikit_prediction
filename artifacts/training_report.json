@@ -1,0 +1,17 @@
+{
+  "holdout_months": [
+    10
+  ],
+  "holdout_rows": 4853,
+  "train_rows_total": 48000,
+  "n_iter": 104,
+  "target_clip_hi_per_mile": 6.3143260406007045,
+  "market_fill_december": 0.9483315041014683,
+  "quote_fill_december": 2.061299241771026,
+  "metrics_on_october_holdout": {
+    "mae": 183.0906808050055,
+    "rmse": 655.7966557647537,
+    "mape_pct": 9.079548925356884,
+    "r2": 0.8159332319328108
+  }
+}

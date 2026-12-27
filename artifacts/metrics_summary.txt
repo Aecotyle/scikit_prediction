@@ -1,0 +1,14 @@
+Freight Rate Model - Validation Summary
+==========================================
+Holdout: October 2025 (4,853 loads)
+Train rows (final model): 48,000
+Trees (n_iter): 104
+Target: per-mile rate, winsorized at $6.314/mile
+
+October holdout metrics (dollar rate):
+  MAE  = $183.09
+  RMSE = $655.80
+  MAPE = 9.08%
+  R^2  = 0.8159
+
+December imputation: market_index=0.9483, quote_signal=2.0613 (3-month trailing means)
